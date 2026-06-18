@@ -1,90 +1,79 @@
-alert("JavaScript is working");
-const SHEET_URL =
-"https://opensheet.elk.sh/1-tpFvrD1CMh61jNb94rNL8KMQqcVqfxvEx2iGmj90CU/Sheet1";
+const SHEET_URL = "https://opensheet.elk.sh/1-tpFvrD1CMh61jNb94rNL8KMQqcVqfxvEx2iGmj90CU/Sheet1";
 
-async function verifyInvitation(){
+function showLoading() {
+    const result = document.getElementById("result");
+    result.innerHTML = "⏳ Verifying invitation...";
+    result.style.color = "blue";
+}
 
-    const phone =
-    document.getElementById("phone")
-    .value
-    .trim();
+async function verifyInvitation() {
+    const phone = document.getElementById("phone").value.trim();
+    const result = document.getElementById("result");
 
-    const result =
-    document.getElementById("result");
+    if (!phone) {
+        result.innerHTML = "Please enter your phone number";
+        result.style.color = "red";
+        return;
+    }
 
-    result.innerHTML =
-    "<p>Checking invitation...</p>";
+    showLoading();
 
-    try{
+    try {
+        const response = await fetch(SHEET_URL);
+        const data = await response.json();
 
-        const response =
-        await fetch(SHEET_URL);
+        const match = data.find(row => {
+            const sheetPhone = (row["Phone number"] || "")
+                .toString()
+                .replace(/\D/g, "");
 
-        const data =
-        await response.json();
+            const inputPhone = phone.replace(/\D/g, "");
 
-        const attendee =
-        data.find(row =>
-            row["Phone Number"] &&
-            row["Phone Number"].replace(/\s+/g,'') === phone.replace(/\s+/g,'')
-        );
+            return (
+                sheetPhone.includes(inputPhone) ||
+                inputPhone.includes(sheetPhone)
+            );
+        });
 
-        if(attendee){
-
-            result.innerHTML = 
-            <div class="card">
-
-            <h2 style="color:#00ff88">
-            INVITATION VERIFIED
-            </h2>
-
-            <h3>
-            Welcome, ${attendee["Name"]}
-            </h3>
-
-            <p>
-            ${attendee["Event Name"]}
-            </p>
-
-            <p>
-            <strong>Date:</strong>
-            ${attendee["Event Date"]}
-            </p>
-
-            <p>
-            <strong>Time:</strong>
-            ${attendee["Event Time"]}
-            </p>
-
-            <p>
-            <strong>Venue:</strong>
-            ${attendee["Event Venue"]}
-            </p>
-
-            </div>
-            ;
-        }
-        else{
-
-            result.innerHTML = 
-            <div class="card">
-
-            <h2 style="color:red">
-            NO INVITATION FOUND
-            </h2>
-
-            <p>
-            Please contact support:
-            0808 940 6844
-            </p>
-
-            </div>
-            ;
+        if (!match) {
+            result.innerHTML = "❌ NOT REGISTERED";
+            result.style.color = "red";
+            return;
         }
 
-    }catch(error){
+        const name = match["Name"] || "Guest";
+        const eventDate = match["Event Date"] || "";
+        const eventTime = match["Event Time"] || "";
+        const eventVenue = match["Event Venue"] || "";
+        const status = (match["Status"] || "").toLowerCase();
 
-        result.innerHTML =
-        "<p>Error loading attendee records.</p>";
+        if (
+            status.includes("confirm") ||
+            status.includes("attend") ||
+            status.includes("verified")
+        ) {
+            result.innerHTML = `
+                ✅ <b>INVITATION CONFIRMED</b><br><br>
+                👤 Name: ${name}<br>
+                📱 Phone: ${phone}<br><br>
+                📅 Date: ${eventDate}<br>
+                ⏰ Time: ${eventTime}<br>
+                📍 Venue: ${eventVenue}<br><br>
+                🎉 You are welcome to the SheDiamond Event
+            `;
+            result.style.color = "green";
+        } else {
+            result.innerHTML = `
+                ⚠️ <b>FOUND BUT NOT CONFIRMED</b><br><br>
+                👤 Name: ${name}<br>
+                🕒 Status: Pending Approval
+            `;
+            result.style.color = "orange";
+        }
+
+    } catch (error) {
+        result.innerHTML = "Error checking invitation. Please try again.";
+        result.style.color = "red";
+        console.error(error);
     }
 }
